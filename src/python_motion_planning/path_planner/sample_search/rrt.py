@@ -71,9 +71,10 @@ class RRT(BasePathPlanner):
         tree[self.start] = start_node
 
         # Initialize FAISS index
+        faiss_index = None
+        faiss_nodes = []
         if self.use_faiss:
             faiss_index = faiss.IndexFlatL2(self.dim)
-            faiss_nodes = []
             self._faiss_add_node(start_node, faiss_index, faiss_nodes)
 
         # Main sampling loop
