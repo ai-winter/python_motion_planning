@@ -1,9 +1,8 @@
 """
 @file: voronoi.py
 @author: Wu Maojia
-@update: 2025.12.20
+@update: 2026.12.23
 """
-import copy
 from typing import Union, List, Tuple, Dict, Any
 import heapq
 
@@ -13,6 +12,15 @@ from scipy.spatial import Voronoi
 from python_motion_planning.common import Node, TYPES, Grid
 from python_motion_planning.path_planner.base_path_planner import BasePathPlanner
 from python_motion_planning.path_planner.graph_search.a_star import AStar
+
+
+class _VoronoiGrid(Grid):
+    """Restrict search to the skeleton after Grid checks each move for collisions."""
+    voronoi_candidates: np.ndarray
+
+    def get_neighbors(self, node: Node, diagonal: bool = True) -> list:
+        neighbors = super().get_neighbors(node, diagonal)
+        return [neighbor for neighbor in neighbors if self.voronoi_candidates[neighbor.current]]
 
 
 class VoronoiPlanner(BasePathPlanner):
@@ -51,7 +59,7 @@ class VoronoiPlanner(BasePathPlanner):
         super().__init__(*args, **kwargs)
 
         self.base_planner = base_planner
-        self.base_planner_kwargs = base_planner_kwargs
+        self.base_planner_kwargs = base_planner_kwargs.copy()
         self.base_planner_kwargs["map_"] = self.map_
         self.base_planner_kwargs["start"] = self.start
         self.base_planner_kwargs["goal"] = self.goal
@@ -106,7 +114,7 @@ class VoronoiPlanner(BasePathPlanner):
             voronoi_candidates: np.ndarray,
         ) -> Union[Tuple[float, ...], None]:
         """
-        Find the nearest Voronoi candidate point to the target point using brute force search.
+        Find the nearest Voronoi candidate with a collision-free connection to the target.
         
         Args:
             point: target point.
@@ -123,7 +131,7 @@ class VoronoiPlanner(BasePathPlanner):
             if voronoi_candidates[indices]:
                 candidate_point = indices
                 dist = self.map_.get_distance(point, candidate_point)
-                if dist < min_dist:
+                if dist < min_dist and not self.map_.in_collision(point, candidate_point):
                     min_dist = dist
                     nearest_point = candidate_point
 
@@ -141,7 +149,13 @@ class VoronoiPlanner(BasePathPlanner):
             path: A list containing the path waypoints
             path_info: A dictionary containing the path information
         """
-        voronoi_map = copy.deepcopy(self.map_)
+        voronoi_map = _VoronoiGrid(
+            bounds=self.map_.bounds,
+            resolution=self.map_.resolution,
+            type_map=self.map_.data.copy(),
+            strict_collision=self.map_.strict_collision,
+        )
+        voronoi_map.inflation_radius = self.map_.inflation_radius  # Inflation cells are already copied.
         voronoi_map.fill_boundary_with_obstacles()
 
         # Compute Voronoi candidate points
@@ -159,20 +173,12 @@ class VoronoiPlanner(BasePathPlanner):
         if start_voronoi is None or goal_voronoi is None:
             return self.base_planner(**self.base_planner_kwargs).plan()
 
-        voronoi_map.type_map[voronoi_candidates] = TYPES.FREE
-        voronoi_map.type_map[~voronoi_candidates] = TYPES.OBSTACLE
-
-        self.base_planner_kwargs["map_"] = voronoi_map
-        self.base_planner_kwargs["start"] = start_voronoi
-        self.base_planner_kwargs["goal"] = goal_voronoi
-
-        voronoi_path, voronoi_path_info = self.base_planner(**self.base_planner_kwargs).plan()
+        voronoi_map.voronoi_candidates = voronoi_candidates
+        kwargs = dict(self.base_planner_kwargs, map_=voronoi_map, start=start_voronoi, goal=goal_voronoi)
+        voronoi_path, voronoi_path_info = self.base_planner(**kwargs).plan()
     
         # If Voronoi path planning fails, fall back to normal base planner
         if not voronoi_path_info["success"]:
-            self.base_planner_kwargs["map_"] = self.map_
-            self.base_planner_kwargs["start"] = self.start
-            self.base_planner_kwargs["goal"] = self.goal
             return self.base_planner(**self.base_planner_kwargs).plan()
 
         # Compute total path length and cost
