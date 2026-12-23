@@ -42,11 +42,10 @@ class RRTConnect(RRT):
         self.tree_a = None  # Tree originating from start point
         self.tree_b = None  # Tree originating from goal point
 
-        if self.use_faiss:
-            self.index_a = None
-            self.index_b = None
-            self.nodes_a = []
-            self.nodes_b = []
+        self.index_a = None
+        self.index_b = None
+        self.nodes_a = []
+        self.nodes_b = []
 
     def __str__(self) -> str:
         return "RRT-Connect"
@@ -234,4 +233,3 @@ class RRTConnect(RRT):
             path.append(node.current)
             
         return path, length, cost
-
