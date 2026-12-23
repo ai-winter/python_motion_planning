@@ -84,6 +84,9 @@ class RRTStar(RRT):
             path: A list containing the path waypoints
             path_info: A dictionary containing path information
         """
+        # Keep results from previous calls independent of this search.
+        self.best_results = [], self.failed_info[1].copy()
+
         # Initialize tree with start node
         self._tree = {}
         self._child = ChildTree()
@@ -186,10 +189,10 @@ class RRTStar(RRT):
                     self.map_.point_float_to_int(self.goal)
                     ):
                     goal_cost = node_new.g + dist_to_goal
-                    if self.goal not in self._tree or goal_cost < self._tree[self.goal].g:
-                        if node_new.current == self.goal:
-                            self._tree[self.goal] = node_new
-                        else:
+                    # A direct hit was already inserted with this same cost.
+                    first_direct_hit = first_success_i is None and node_new.current == self.goal
+                    if first_direct_hit or self.goal not in self._tree or goal_cost < self._tree[self.goal].g:
+                        if node_new.current != self.goal:
                             self._tree[self.goal] = Node(
                                 self.goal,
                                 node_new.current,
