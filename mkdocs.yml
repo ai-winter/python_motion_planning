@@ -191,6 +191,7 @@ nav:
         - ThetaStar: api\path_planner\graph_search\theta_star\ThetaStar.md
     - hybrid_search:
       - voronoi_planner:
+        - _VoronoiGrid: api\path_planner\hybrid_search\voronoi_planner\_VoronoiGrid.md
         - VoronoiPlanner: api\path_planner\hybrid_search\voronoi_planner\VoronoiPlanner.md
     - sample_search:
       - rrt:
