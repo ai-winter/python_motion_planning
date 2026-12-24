@@ -199,10 +199,11 @@ class DWA(PathTracker):
         normalized_dist = dist / self.goal_dist_tol
         normalized_orient = orient / self.goal_orient_tol
 
-        dist_score = 0.5 * np.clip(1.0 / normalized_dist, 0.0, 1.0)     # normalized_dist > 1.0
+        # Limit the reciprocal before division so a zero error scores one.
+        dist_score = 0.5 / max(normalized_dist, 1.0)
         dist_score += 0.5 * np.clip(1.0 - normalized_dist, 0.0, 1.0)    # 0.0 <= normalized_dist <= 1.0
         
-        orient_score = 0.5 * np.clip(1.0 / normalized_orient, 0.0, 1.0)  # normalized_orient > 1.0
+        orient_score = 0.5 / max(normalized_orient, 1.0)
         orient_score += 0.5 * np.clip(1.0 - normalized_orient, 0.0, 1.0) # 0.0 <= normalized_orient <= 1.0
 
         total_score = self.k_theta * dist_score + (1 - self.k_theta) * orient_score

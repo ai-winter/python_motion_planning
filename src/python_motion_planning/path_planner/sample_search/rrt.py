@@ -133,8 +133,7 @@ class RRT(BasePathPlanner):
                     }
 
         # Planning failed
-        self.failed_info[1]["expand"] = tree
-        return self.failed_info
+        return self._set_failure_result(tree)
 
     def _generate_random_node(self) -> Node:
         """

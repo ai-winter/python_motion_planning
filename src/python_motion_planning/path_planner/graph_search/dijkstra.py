@@ -93,5 +93,4 @@ class Dijkstra(BasePathPlanner):
 
             CLOSED[node.current] = node
 
-        self.failed_info[1]["expand"] = CLOSED
-        return self.failed_info
+        return self._set_failure_result(CLOSED)

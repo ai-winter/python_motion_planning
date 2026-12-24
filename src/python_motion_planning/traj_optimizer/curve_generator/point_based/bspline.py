@@ -69,7 +69,9 @@ class BSpline(BaseCurveGenerator):
 
         points_2d = [(float(p[0]), float(p[1])) for p in points]
 
-        t = np.linspace(0, 1, int(1 / self.step))
+        if not math.isfinite(self.step) or self.step <= 0:
+            raise ValueError("step must be positive and finite")
+        t = np.linspace(0, 1, max(2, int(1 / self.step)))
         params = self._param_selection(points_2d)
         n = len(points_2d)
         k = min(self.k, n - 1) if self.spline_mode == "interpolation" else self.k

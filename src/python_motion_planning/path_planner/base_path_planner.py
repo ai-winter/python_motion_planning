@@ -23,7 +23,19 @@ class BasePathPlanner(ABC):
         self.map_.update_esdf()
         self.start = start
         self.goal = goal
-        self.failed_info = [], {"success": False, "start": None, "goal": None, "length": 0, "cost": 0, "expand": {}}
+        self._set_failure_result({})
+
+    def _set_failure_result(self, expand: Union[Dict, List]) -> Tuple[List, Dict[str, Any]]:
+        """Record this search's failure without modifying previously returned results."""
+        self.failed_info = [], {
+            "success": False,
+            "start": None,
+            "goal": None,
+            "length": 0,
+            "cost": 0,
+            "expand": expand,
+        }
+        return self.failed_info
 
     def __str__(self) -> str:
         return "Base Path Planner"

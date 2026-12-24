@@ -543,6 +543,8 @@ class ReedsShepp(BaseCurveGenerator):
 
         if best_path is None:
             return None, None, [], [], []
+        if best_cost == 0.0:
+            return 0.0, best_path.ctypes, [sx], [sy], [Geometry.regularize_orient(syaw)]
 
         points_num = int(best_cost / self.step) + len(best_path.lengths) + 3
         x_list = [0.0 for _ in range(points_num)]
@@ -568,13 +570,10 @@ class ReedsShepp(BaseCurveGenerator):
                 mode_, remainder, (x_list[i-1], y_list[i-1], yaw_list[i-1])
             )
 
-        if len(x_list) <= 1:
-            return None, None, [], [], []
-
-        while len(x_list) >= 1 and x_list[-1] == 0.0:
-            x_list.pop()
-            y_list.pop()
-            yaw_list.pop()
+        # A local x coordinate of zero is valid. Trim only unwritten samples.
+        del x_list[i + 1:]
+        del y_list[i + 1:]
+        del yaw_list[i + 1:]
 
         x_list_ = [math.cos(-syaw) * ix + math.sin(-syaw) * iy + sx for (ix, iy) in zip(x_list, y_list)]
         y_list_ = [-math.sin(-syaw) * ix + math.cos(-syaw) * iy + sy for (ix, iy) in zip(x_list, y_list)]

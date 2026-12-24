@@ -106,8 +106,7 @@ class JPS(AStar):
             CLOSED[node.current] = node
 
         # If no path found
-        self.failed_info[1]["expand"] = CLOSED
-        return self.failed_info
+        return self._set_failure_result(CLOSED)
 
     def jump(self, node: Node, direction: Node) -> Union[Node, None]:
         """

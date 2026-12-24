@@ -135,11 +135,13 @@ class Polynomial(BaseCurveGenerator):
         path: List[Tuple[float, float, float]] = []
         for i in range(len(states) - 1):
             traj = self._generate_segment(states[i], states[i + 1])
-            for j in range(traj.size):
+            size = traj.size
+            if size == 0:
+                return [], {"success": False, "length": 0.0}
+            for j in range(size):
                 path.append((float(traj.x[j]), float(traj.y[j]), float(traj.yaw[j])))
 
-        success = len(path) > 0
-        return path, {"success": success, "length": self.length(path) if success else 0.0}
+        return path, {"success": True, "length": self.length(path)}
 
     def _generate_segment(self, start_state: Tuple[float, float, float, float, float],
                           goal_state: Tuple[float, float, float, float, float]) -> "_Trajectory":

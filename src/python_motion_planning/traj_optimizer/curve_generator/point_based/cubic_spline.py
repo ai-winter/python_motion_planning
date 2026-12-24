@@ -59,11 +59,17 @@ class CubicSpline(BaseCurveGenerator):
         s = [0.0]
         s.extend(np.cumsum(ds))
         t = np.arange(0, s[-1], self.step)
+        if t.size == 0:
+            return [], {"success": False, "length": 0.0}
+        # Exclude any rounded final sample before adding the exact endpoint.
+        if t[-1] >= s[-1]:
+            t = t[:-1]
 
         path_x, _ = self._spline(s, x_list, t)
         path_y, _ = self._spline(s, y_list, t)
 
         path = [(float(ix), float(iy)) for ix, iy in zip(path_x, path_y)]
+        path.append((x_list[-1], y_list[-1]))
         return path, {"success": True, "length": self.length(path)}
 
     def _spline(self, x_list: List[float], y_list: List[float],

@@ -317,7 +317,7 @@ class Dubins(BaseCurveGenerator):
             idx += 1
             remainder = seg_length - (length - d_length)
             x_list[idx], y_list[idx], yaw_list[idx] = self._interpolate(
-                mode_, remainder, (x_list[idx-1], y_list[idx-1], y_list[idx-1])
+                mode_, remainder, (x_list[idx-1], y_list[idx-1], yaw_list[idx-1])
             )
 
         x_list = x_list[:idx + 1]

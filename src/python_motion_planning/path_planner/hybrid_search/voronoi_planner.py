@@ -60,14 +60,15 @@ class VoronoiPlanner(BasePathPlanner):
 
         self.base_planner = base_planner
         self.base_planner_kwargs = base_planner_kwargs.copy()
-        self.base_planner_kwargs["map_"] = self.map_
-        self.base_planner_kwargs["start"] = self.start
-        self.base_planner_kwargs["goal"] = self.goal
-        
         self.cover_inflation = cover_inflation
 
     def __str__(self) -> str:
         return "Voronoi Planner"
+
+    def _fallback(self):
+        """Plan on the current map with the current endpoints."""
+        kwargs = dict(self.base_planner_kwargs, map_=self.map_, start=tuple(self.start), goal=tuple(self.goal))
+        return self.base_planner(**kwargs).plan()
 
     def find_voronoi_candidates(self, map_: Grid) -> np.ndarray:
         """
@@ -149,6 +150,18 @@ class VoronoiPlanner(BasePathPlanner):
             path: A list containing the path waypoints
             path_info: A dictionary containing the path information
         """
+        # Use hashable grid coordinates for comparisons and expansion keys.
+        start, goal = tuple(self.start), tuple(self.goal)
+        if start == goal and self.map_.within_bounds(start) and self.map_.is_expandable(start):
+            return [start], {
+                "success": True,
+                "start": start,
+                "goal": goal,
+                "length": 0.0,
+                "cost": 0.0,
+                "expand": {start: Node(start, None, 0, 0)},
+            }
+
         voronoi_map = _VoronoiGrid(
             bounds=self.map_.bounds,
             resolution=self.map_.resolution,
@@ -163,15 +176,15 @@ class VoronoiPlanner(BasePathPlanner):
 
         # If no Voronoi candidates are found, fall back to normal base planner
         if not np.any(voronoi_candidates):
-            return self.base_planner(**self.base_planner_kwargs).plan()
+            return self._fallback()
 
         # Find the nearest Voronoi points for start and goal
-        start_voronoi = self.find_nearest_voronoi_point(self.start, voronoi_candidates)
-        goal_voronoi = self.find_nearest_voronoi_point(self.goal, voronoi_candidates)
+        start_voronoi = self.find_nearest_voronoi_point(start, voronoi_candidates)
+        goal_voronoi = self.find_nearest_voronoi_point(goal, voronoi_candidates)
 
         # If no valid Voronoi points found, fall back to normal base planner
         if start_voronoi is None or goal_voronoi is None:
-            return self.base_planner(**self.base_planner_kwargs).plan()
+            return self._fallback()
 
         voronoi_map.voronoi_candidates = voronoi_candidates
         kwargs = dict(self.base_planner_kwargs, map_=voronoi_map, start=start_voronoi, goal=goal_voronoi)
@@ -179,25 +192,28 @@ class VoronoiPlanner(BasePathPlanner):
     
         # If Voronoi path planning fails, fall back to normal base planner
         if not voronoi_path_info["success"]:
-            return self.base_planner(**self.base_planner_kwargs).plan()
+            return self._fallback()
 
         # Compute total path length and cost
-        start_segment_len = self.map_.get_distance(self.start, start_voronoi)
-        end_segment_len = self.map_.get_distance(goal_voronoi, self.goal)
+        start_segment_len = self.map_.get_distance(start, start_voronoi)
+        end_segment_len = self.map_.get_distance(goal_voronoi, goal)
         total_length = voronoi_path_info["length"] + start_segment_len + end_segment_len
 
-        start_segment_cost = self.get_cost(self.start, start_voronoi)
-        end_segment_cost = self.get_cost(goal_voronoi, self.goal)
+        start_segment_cost = self.get_cost(start, start_voronoi)
+        end_segment_cost = self.get_cost(goal_voronoi, goal)
         total_cost = voronoi_path_info["cost"] + start_segment_cost + end_segment_cost
 
-        # Concatenate the final path
-        final_path = [self.start] + voronoi_path + [self.goal]
+        # Only add connectors whose endpoints differ. Keep the skeleton path intact.
+        final_path = [] if start == start_voronoi else [start]
+        final_path.extend(voronoi_path)
+        if goal != goal_voronoi:
+            final_path.append(goal)
 
         # Collect path information
         path_info = {
             "success": True,
-            "start": self.start,
-            "goal": self.goal,
+            "start": start,
+            "goal": goal,
             "length": total_length,
             "cost": total_cost,
             "expand": voronoi_path_info["expand"],

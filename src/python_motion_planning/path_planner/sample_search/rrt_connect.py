@@ -83,7 +83,7 @@ class RRTConnect(RRT):
                 if self._connect(self.tree_b, node_new_a.current, self.index_b, self.nodes_b):
                     tree_a_goal = self.tree_a.get(self.goal)
                     if tree_a_goal is not None and tree_a_goal.parent is None:
-                        self.tree_a, self.tree_b = self.tree_b, self.tree_a
+                        self._swap_trees()
                     # Path found - combine paths from both trees
                     path_a, length_a, cost_a = self._extract_subpath(self.tree_a, node_new_a.current, self.start)
                     path_b, length_b, cost_b = self._extract_subpath(self.tree_b, node_new_a.current, self.goal)
@@ -103,15 +103,17 @@ class RRTConnect(RRT):
                     }
             
             # Swap trees to maintain bidirectional growth
-            self.tree_a, self.tree_b = self.tree_b, self.tree_a
-
-            if self.use_faiss:
-                self.index_a, self.index_b = self.index_b, self.index_a
-                self.nodes_a, self.nodes_b = self.nodes_b, self.nodes_a
+            self._swap_trees()
 
         # If loop exits without return, planning failed
-        self.failed_info[1]["expand"] = [self.tree_a, self.tree_b]
-        return self.failed_info
+        return self._set_failure_result([self.tree_a, self.tree_b])
+
+    def _swap_trees(self) -> None:
+        """Keep each search tree paired with its FAISS index and node list."""
+        self.tree_a, self.tree_b = self.tree_b, self.tree_a
+        if self.use_faiss:
+            self.index_a, self.index_b = self.index_b, self.index_a
+            self.nodes_a, self.nodes_b = self.nodes_b, self.nodes_a
 
     def _extend(self, tree: Dict[Tuple[int, ...], Node], node_rand: Node, index=None, nodes=None) -> Union[Node, None]:
         """
