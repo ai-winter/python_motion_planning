@@ -3,6 +3,7 @@
 @author: Yang Haodong, Wu Maojia
 @update: 2026.4.12
 """
+from itertools import groupby
 from typing import List, Tuple, Dict, Any
 import math
 
@@ -55,6 +56,7 @@ class BSpline(BaseCurveGenerator):
     def generate(self, points: List[Tuple[float, ...]]) -> Tuple[List[Tuple[float, float]], Dict[str, Any]]:
         """
         Generate a B-Spline curve through a list of 2D points.
+        Centripetal and chord-length interpolation merge consecutive identical XY points.
 
         Args:
             points: A list of 2D points (x, y) in world frame. If the points contain
@@ -71,6 +73,12 @@ class BSpline(BaseCurveGenerator):
 
         if not math.isfinite(self.step) or self.step <= 0:
             raise ValueError("step must be positive and finite")
+
+        if self.spline_mode == "interpolation" and self.param_mode in ("centripetal", "chord_length"):
+            points_2d = [point for point, _ in groupby(points_2d)]
+            if len(points_2d) < 2:
+                return [], {"success": False, "length": 0.0}
+
         t = np.linspace(0, 1, max(2, int(1 / self.step)))
         params = self._param_selection(points_2d)
         n = len(points_2d)

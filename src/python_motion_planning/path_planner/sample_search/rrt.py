@@ -226,6 +226,8 @@ class RRT(BasePathPlanner):
 
         if self.discrete:
             new_point = self.map_.point_float_to_int(new_point)
+            if new_point == node_near.current:
+                return None
             
         return Node(new_point, None, 0, 0)
 

@@ -39,6 +39,7 @@ class CubicSpline(BaseCurveGenerator):
     def generate(self, points: List[Tuple[float, ...]]) -> Tuple[List[Tuple[float, float]], Dict[str, Any]]:
         """
         Generate a cubic spline curve through a list of 2D points.
+        Consecutive identical XY points are merged before computing arc length.
 
         Args:
             points: A list of 2D points (x, y) in world frame. If the points contain
@@ -56,6 +57,14 @@ class CubicSpline(BaseCurveGenerator):
 
         dx, dy = np.diff(x_list), np.diff(y_list)
         ds = [math.hypot(idx, idy) for (idx, idy) in zip(dx, dy)]
+        if 0.0 in ds:
+            keep = [0] + [i for i, d in enumerate(ds, 1) if d != 0.0]
+            x_list = [x_list[i] for i in keep]
+            y_list = [y_list[i] for i in keep]
+            ds = [d for d in ds if d != 0.0]
+            if not ds:
+                return [], {"success": False, "length": 0.0}
+
         s = [0.0]
         s.extend(np.cumsum(ds))
         t = np.arange(0, s[-1], self.step)
