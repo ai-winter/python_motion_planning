@@ -17,7 +17,8 @@ class BSpline(BaseCurveGenerator):
 
     Args:
         *args: see the parent class.
-        k: Degree of the B-Spline curve.
+        k: Degree of the B-Spline curve. Interpolation uses at most len(points) - 1
+            for each call, leaving the configured degree unchanged.
         param_mode: Parameter selection mode, one of {"centripetal", "chord_length", "uniform_spaced"}.
         spline_mode: B-Spline construction mode, one of {"interpolation", "approximation"}.
         *kwargs: see the parent class.
@@ -70,18 +71,20 @@ class BSpline(BaseCurveGenerator):
 
         t = np.linspace(0, 1, int(1 / self.step))
         params = self._param_selection(points_2d)
-        knot = self._knot_generation(params, len(points_2d))
+        n = len(points_2d)
+        k = min(self.k, n - 1) if self.spline_mode == "interpolation" else self.k
+        knot = self._knot_generation(params, n, k)
 
         if self.spline_mode == "interpolation":
-            control_pts = self._interpolation(points_2d, params, knot)
+            control_pts = self._interpolation(points_2d, params, knot, k)
         else:
             control_pts = self._approximation(points_2d, params, knot)
             h = len(control_pts)
             new_points = [(control_pts[i][0], control_pts[i][1]) for i in range(h)]
             params = self._param_selection(new_points)
-            knot = self._knot_generation(params, h)
+            knot = self._knot_generation(params, h, k)
 
-        curve = self._generate_curve(t, self.k, knot, control_pts)
+        curve = self._generate_curve(t, k, knot, control_pts)
         path = [(float(pt[0]), float(pt[1])) for pt in curve]
 
         return path, {"success": True, "length": self.length(path)}
@@ -149,29 +152,32 @@ class BSpline(BaseCurveGenerator):
             parameters[i] = s[i - 1] / s[-1]
         return parameters.tolist()
 
-    def _knot_generation(self, param: List[float], n: int) -> List[float]:
+    def _knot_generation(self, param: List[float], n: int, k: int = None) -> List[float]:
         """
         Generate the knot vector.
 
         Args:
             param: The parameters of the given points.
             n: The number of data points.
+            k: The degree used for this curve.
 
         Returns:
             knot: The knot vector.
         """
-        m = n + self.k + 1
+        if k is None:
+            k = self.k
+        m = n + k + 1
         knot = np.zeros(m)
         for i in range(n, m):
             knot[i] = 1
-        for i in range(self.k + 1, n):
-            for j in range(i - self.k, i):
+        for i in range(k + 1, n):
+            for j in range(i - k, i):
                 knot[i] = knot[i] + param[j]
-            knot[i] = knot[i] / self.k
+            knot[i] = knot[i] / k
         return knot.tolist()
 
     def _interpolation(self, points: List[Tuple[float, float]], param: List[float],
-                       knot: List[float]) -> np.ndarray:
+                       knot: List[float], k: int = None) -> np.ndarray:
         """
         Build a B-Spline curve of degree k defined by N control points that passes
         through all N data points.
@@ -180,16 +186,19 @@ class BSpline(BaseCurveGenerator):
             points: A list of 2D points.
             param: The parameters of the given points.
             knot: The knot vector.
+            k: The degree used for this curve.
 
         Returns:
             control_points: The control points of the resulting B-Spline.
         """
+        if k is None:
+            k = self.k
         n = len(points)
         N = np.zeros((n, n))
 
         for i in range(n):
             for j in range(n):
-                N[i][j] = self._base_function(j, self.k, param[i], knot)
+                N[i][j] = self._base_function(j, k, param[i], knot)
         N[n - 1][n - 1] = 1
         N_inv = np.linalg.inv(N)
 

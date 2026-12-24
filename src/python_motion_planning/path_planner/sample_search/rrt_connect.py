@@ -131,7 +131,7 @@ class RRTConnect(RRT):
         
         # Steer towards the random node
         node_new = self._steer(node_near, node_rand)
-        if node_new is None:
+        if node_new is None or node_new.current in tree:
             return None
             
         # Check if path is collision-free
@@ -162,7 +162,8 @@ class RRTConnect(RRT):
         Returns:
             True if connection successful, False otherwise
         """
-        while True:
+        # Rounding a discrete step can already have reached the target.
+        while target not in tree:
             # Create node for the target
             node_target = Node(target, None, 0, 0)
             
@@ -189,7 +190,7 @@ class RRTConnect(RRT):
                 
             # Otherwise, extend towards target
             node_new = self._steer(node_near, node_target)
-            if node_new is None:
+            if node_new is None or node_new.current in tree:
                 return False
                 
             # Check collision
@@ -205,6 +206,8 @@ class RRTConnect(RRT):
             tree[node_new.current] = node_new
             if self.use_faiss:
                 self._faiss_add_node(node_new, index, nodes)
+
+        return True
 
     def _extract_subpath(self, tree: dict, end_point: tuple, root: tuple) -> Tuple[List[Tuple[float, ...]], float, float]:
         """
