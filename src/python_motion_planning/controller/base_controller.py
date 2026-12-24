@@ -174,18 +174,19 @@ class BaseController:
 
     def _get_dist_to_nearest_obstacle(self, pos: np.ndarray) -> float:
         """
-        Get distance to nearest obstacle.
+        Get the distance to the nearest obstacle cell in world units.
         
         Args:
-            pos: position (length = self.dim)
+            pos: Position in world coordinates (length = self.dim).
         
         Returns:
-            dist: distance to nearest obstacle
+            dist: Distance between cell centers, or zero for an obstacle cell.
         """
         grid_pt = self.obstacle_grid.world_to_map(tuple(pos))
         if not self.obstacle_grid.within_bounds(grid_pt) or self.obstacle_grid.type_map[grid_pt] == TYPES.OBSTACLE:
             dist = 0.0
         else:
-            dist = self.obstacle_grid.esdf[grid_pt] * self.obstacle_grid.resolution # using ESDF to compute distance to nearest obstacle
+            # Grid.update_esdf already accounts for the grid resolution.
+            dist = float(self.obstacle_grid.esdf[grid_pt])
 
         return dist
