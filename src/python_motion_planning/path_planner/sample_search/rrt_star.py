@@ -83,6 +83,21 @@ class RRTStar(RRT):
         Returns:
             path: A list containing the path waypoints
             path_info: A dictionary containing path information
+
+        Examples:
+            On a straight path, an equal-cost shortcut needs no collision check.
+
+            >>> from unittest.mock import patch
+            >>> grid = Grid(bounds=[[0, 12], [0, 12]])
+            >>> planner = RRTStar(map_=grid, start=(1, 1), goal=(9, 1), max_dist=3,
+            ...                   goal_sample_rate=1.0, max_sample_step=2,
+            ...                   rewire_radius=10, use_faiss=False)
+            >>> with patch.object(grid, "in_collision", wraps=grid.in_collision) as check:
+            ...     path, _ = planner.plan()
+            >>> path
+            [(1, 1), (4.0, 1.0), (7.0, 1.0), (9, 1)]
+            >>> check.call_count
+            3
         """
         # Keep results from previous calls independent of this search.
         self.best_results = [], self.failed_info[1].copy()
@@ -123,10 +138,10 @@ class RRTStar(RRT):
                 continue
 
             # Collision check
+            new_cell = self.map_.point_float_to_int(node_new.current)
             if self.map_.in_collision(
-                self.map_.point_float_to_int(node_nearest.current), 
-                self.map_.point_float_to_int(node_new.current)
-                ):
+                self.map_.point_float_to_int(node_nearest.current), new_cell
+            ):
                 continue
 
             # Find nearby nodes for choosing best parent
@@ -137,13 +152,13 @@ class RRTStar(RRT):
             min_cost = node_nearest.g + self.get_cost(node_nearest.current, node_new.current)
 
             for node in near_nodes:
-                if self.map_.in_collision(
-                    self.map_.point_float_to_int(node.current), 
-                    self.map_.point_float_to_int(node_new.current)
-                    ):
+                # With nonnegative edge costs, node.g is a lower bound for this route.
+                if node.g >= min_cost:
                     continue
                 cost = node.g + self.get_cost(node.current, node_new.current)
-                if cost < min_cost:
+                if cost < min_cost and not self.map_.in_collision(
+                    self.map_.point_float_to_int(node.current), new_cell
+                ):
                     min_parent = node
                     min_cost = cost
 
@@ -160,16 +175,13 @@ class RRTStar(RRT):
 
             # Rewire nearby nodes through new node
             for node in near_nodes:
-                if node.current == min_parent.current:
-                    continue
-                if self.map_.in_collision(
-                    self.map_.point_float_to_int(node.current),
-                    self.map_.point_float_to_int(node_new.current)
-                    ):
+                if node.g <= node_new.g or node.current == min_parent.current:
                     continue
 
                 new_cost = node_new.g + self.get_cost(node_new.current, node.current)
-                if new_cost < node.g:
+                if new_cost < node.g and not self.map_.in_collision(
+                    self.map_.point_float_to_int(node.current), new_cell
+                ):
                     if self.propagate_cost_to_children:
                         self._child.remove(node.parent, node.current)
                         self._child.add(node_new.current, node.current)
@@ -185,9 +197,8 @@ class RRTStar(RRT):
             dist_to_goal = self.get_cost(node_new.current, self.goal)
             if dist_to_goal <= self.max_dist:
                 if not self.map_.in_collision(
-                    self.map_.point_float_to_int(node_new.current), 
-                    self.map_.point_float_to_int(self.goal)
-                    ):
+                    new_cell, self.map_.point_float_to_int(self.goal)
+                ):
                     goal_cost = node_new.g + dist_to_goal
                     # A direct hit was already inserted with this same cost.
                     first_direct_hit = first_success_i is None and node_new.current == self.goal
