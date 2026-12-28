@@ -126,7 +126,7 @@ class BasePathPlanner(ABC):
         while node.current != start:
             node_parent = closed_list.get(node.parent)
             length += self.map_.get_distance(node.current, node_parent.current)
-            cost += self.get_cost(node.current, node_parent.current)
+            cost += self.get_cost(node_parent.current, node.current)
             node = node_parent
             path.append(node.current)
         path = path[::-1]   # make the order: start -> goal
