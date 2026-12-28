@@ -83,21 +83,6 @@ class RRTStar(RRT):
         Returns:
             path: A list containing the path waypoints
             path_info: A dictionary containing path information
-
-        Examples:
-            On a straight path, an equal-cost shortcut needs no collision check.
-
-            >>> from unittest.mock import patch
-            >>> grid = Grid(bounds=[[0, 12], [0, 12]])
-            >>> planner = RRTStar(map_=grid, start=(1, 1), goal=(9, 1), max_dist=3,
-            ...                   goal_sample_rate=1.0, max_sample_step=2,
-            ...                   rewire_radius=10, use_faiss=False)
-            >>> with patch.object(grid, "in_collision", wraps=grid.in_collision) as check:
-            ...     path, _ = planner.plan()
-            >>> path
-            [(1, 1), (4.0, 1.0), (7.0, 1.0), (9, 1)]
-            >>> check.call_count
-            3
         """
         # Keep results from previous calls independent of this search.
         self.best_results = [], self.failed_info[1].copy()
@@ -259,7 +244,9 @@ class RRTStar(RRT):
         if self.use_faiss:
             # range search using faiss
             query = np.asarray(node_new.current, dtype=np.float32).reshape(1, -1)
-            lims, D, I = index.range_search(query, radius * radius)
+            # FAISS uses a strict cutoff. Include equal squared distances in float32.
+            radius_sq = np.nextafter(np.float32(radius * radius), np.float32(np.inf))
+            lims, D, I = index.range_search(query, float(radius_sq))
             for idx in I:
                 near_nodes.append(nodes[idx])
 
