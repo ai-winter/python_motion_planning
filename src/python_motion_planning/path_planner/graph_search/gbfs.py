@@ -1,7 +1,7 @@
 """
 @file: gbfs.py
 @author: Wu Maojia
-@update: 2025.10.6
+@update: 2026.12.29
 """
 from typing import Union, List, Tuple, Dict, Any
 import heapq
@@ -40,7 +40,8 @@ class GBFS(Dijkstra):
 
     def plan(self) -> Union[List[Tuple[float, ...]], Dict[str, Any]]:
         """
-        Interface for planning.
+        Expand nodes by heuristic value alone. Expanded nodes keep g at zero.
+        The returned cost is computed from the final path.
 
         Returns:
             path: A list containing the path waypoints
@@ -82,8 +83,8 @@ class GBFS(Dijkstra):
                 if node_n.current in CLOSED:
                     continue
 
-                # For GBFS, we only set h-value
-                node_n.g = node.g + self.get_cost(node.current, node_n.current)
+                # Node compares g + h, so keep g at zero for greedy ordering.
+                node_n.g = 0
                 node_n.h = self.get_heuristic(node_n.current)
 
                 # goal found
