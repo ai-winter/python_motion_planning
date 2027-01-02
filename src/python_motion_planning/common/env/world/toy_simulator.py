@@ -30,6 +30,23 @@ class ToySimulator(BaseWorld):
         max_episode_steps: the maximum number of steps per episode
         robot_collisions: whether to resolve robot collisions
         boundary_collisions: whether to resolve boundary collisions
+
+    Examples:
+        A robot hits a resting robot of the same mass. Momentum is kept and the separation speed is `restitution` times the approach speed.
+
+        >>> from python_motion_planning.common.env.robot import CircularRobot
+        >>> env = ToySimulator(obstacle_grid=Grid(bounds=[[0, 20], [0, 20]]), friction=0.0, restitution=0.3, noise=0.0)
+        >>> env.add_robot("1", CircularRobot(pose=[9.0, 10.0, 0.0], vel=[1.0, 0.0, 0.0], radius=0.5))
+        >>> env.add_robot("2", CircularRobot(pose=[10.02, 10.0, 0.0], radius=0.5))
+        >>> _ = env.step({})
+        >>> [round(float(robot.vel[0]), 6) for robot in env.robots.values()]
+        [0.35, 0.65]
+
+        Robots that already move apart keep their velocities.
+
+        >>> _ = env.step({})
+        >>> [round(float(robot.vel[0]), 6) for robot in env.robots.values()]
+        [0.35, 0.65]
     """
     def __init__(self, dim: int = 2,
                  dt: float = 0.1,
@@ -152,7 +169,7 @@ class ToySimulator(BaseWorld):
                     # compute impulse scalar (elastic) with restitution
                     e = self.restitution
                     j_impulse = -(1 + e) * rel_lin_vel / (1 / a.mass + 1 / b.mass)
-                    if j_impulse < 0:
+                    if j_impulse > 0:   # only if moving towards each other
                         # apply impulse
                         a.lin_vel -= (j_impulse / a.mass) * nvec
                         b.lin_vel += (j_impulse / b.mass) * nvec
